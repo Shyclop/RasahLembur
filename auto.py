@@ -82,6 +82,7 @@ class ExcelAutomationUI:
                 "window_title": "Excel Automation",
                 "language": "Language:",
                 "switch_language": "Switch to Bahasa Indonesia",
+                "check_update": "Check Update",
                 "browse": "Browse",
                 "excel_file": "Excel File:",
                 "select_sheet": "Select Sheet:",
@@ -104,7 +105,7 @@ class ExcelAutomationUI:
                 "data_preview": "Data Preview:",
                 "status_prefix": "Status: {msg}",
                 "status_ready": "Status: Ready",
-                "execute": "Execute Automation",
+                "execute": "Start",
                 "preview_data": "Preview Data",
                 "stop": "Stop",
                 "reset": "Reset",
@@ -132,7 +133,7 @@ class ExcelAutomationUI:
                 "tutorial_8_desc": "Select an action from the list and click Delete to remove it.",
                 "tutorial_9_title": "👁️ Preview Data",
                 "tutorial_9_desc": "Click Preview Data to see a preview of the selected range before automating it.",
-                "tutorial_10_title": "▶️ Execute Automation",
+                "tutorial_10_title": "▶️ Start",
                 "tutorial_10_desc": "Click to start the automation. The app will count down for 3 seconds, so make sure your target window is active before the timer ends.",
                 "tutorial_11_title": "⏹️ Stop",
                 "tutorial_11_desc": "Click to stop automation while it is running.",
@@ -176,6 +177,7 @@ class ExcelAutomationUI:
                 "window_title": "Otomatisasi Excel",
                 "language": "Bahasa:",
                 "switch_language": "Ganti ke English",
+                "check_update": "Periksa Pembaruan",
                 "browse": "Jelajahi",
                 "excel_file": "Berkas Excel:",
                 "select_sheet": "Pilih Lembar:",
@@ -198,7 +200,7 @@ class ExcelAutomationUI:
                 "data_preview": "Pratinjau Data:",
                 "status_prefix": "Status: {msg}",
                 "status_ready": "Status: Siap",
-                "execute": "Jalankan Otomatisasi",
+                "execute": "Mulai",
                 "preview_data": "Pratinjau Data",
                 "stop": "Berhenti",
                 "reset": "Atur Ulang",
@@ -226,7 +228,7 @@ class ExcelAutomationUI:
                 "tutorial_8_desc": "Pilih aksi dari daftar lalu klik Hapus untuk menghapusnya.",
                 "tutorial_9_title": "👁️ Pratinjau Data",
                 "tutorial_9_desc": "Klik Pratinjau Data untuk melihat pratinjau rentang data sebelum mengotomatiskan.",
-                "tutorial_10_title": "▶️ Jalankan Otomatisasi",
+                "tutorial_10_title": "▶️ Mulai",
                 "tutorial_10_desc": "Klik untuk memulai otomasi. Aplikasi akan menghitung mundur 3 detik, jadi pastikan jendela target sudah aktif sebelum timer habis.",
                 "tutorial_11_title": "⏹️ Berhenti",
                 "tutorial_11_desc": "Klik untuk menghentikan otomasi saat sedang berjalan.",
@@ -284,13 +286,9 @@ class ExcelAutomationUI:
             return translation.format(**kwargs)
         return translation
 
-    def on_language_selected(self, event=None):
-        selected_name = self.language_var.get()
-        for display_name, code in self.language_options:
-            if display_name == selected_name:
-                self.current_language = code
-                self.apply_language()
-                break
+    def toggle_language(self):
+        self.current_language = "id" if self.current_language == "en" else "en"
+        self.apply_language()
 
     def on_input_method_selected(self, event=None):
         display_value = self.input_method_display.get()
@@ -312,17 +310,17 @@ class ExcelAutomationUI:
 
     def apply_language(self):
         self.root.title(self._translate("window_title"))
-        self.language_label.config(text=self._translate("language"))
-
-        current_display = next(
-            (display_name for display_name, code in self.language_options if code == self.current_language),
-            "English",
-        )
-        self.language_var.set(current_display)
 
         for key, widget in self.translatable_widgets.items():
             if isinstance(widget, (ttk.Label, ttk.Button, ttk.Checkbutton)):
                 widget.config(text=self._translate(key))
+
+        if hasattr(self, "execute_btn"):
+            if self.automation_running:
+                state_key = "stopping" if self.stop_event.is_set() else "stop"
+            else:
+                state_key = "execute"
+            self.execute_btn.config(text=self._translate(state_key))
 
         if hasattr(self, "input_method_dropdown"):
             self.input_method_dropdown['values'] = [
@@ -374,18 +372,22 @@ class ExcelAutomationUI:
         # Top bar
         top_bar = ttk.Frame(self.root, padding="10 10 0 10")
         top_bar.grid(row=0, column=0, sticky=(tk.W, tk.E))
-        self.language_label = ttk.Label(top_bar, text="Language:")
-        self.language_label.grid(row=0, column=0, sticky=tk.W)
-        self.language_var = tk.StringVar(value=self.current_language)
-        self.language_dropdown = ttk.Combobox(
-            top_bar,
-            textvariable=self.language_var,
-            state="readonly",
-            width=20,
-            values=[name for name, _ in self.language_options],
+        top_bar.columnconfigure(0, weight=1)
+        self.language_btn = ttk.Button(top_bar, command=self.toggle_language)
+        self.register_text_widget(self.language_btn, "switch_language")
+        self.language_btn.grid(row=0, column=0, sticky=tk.W)
+
+        self.info_btn = ttk.Button(
+            top_bar, text="Info", command=self.show_tutorial
         )
-        self.language_dropdown.grid(row=0, column=1, sticky=tk.E)
-        self.language_dropdown.bind("<<ComboboxSelected>>", self.on_language_selected)
+        self.register_text_widget(self.info_btn, "info")
+        self.info_btn.grid(row=0, column=1, padx=(0, 5))
+
+        self.update_btn = ttk.Button(
+            top_bar, text="Check Update", command=self.check_for_updates
+        )
+        self.register_text_widget(self.update_btn, "check_update")
+        self.update_btn.grid(row=0, column=2)
 
         scroll_container = ttk.Frame(self.root)
         scroll_container.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
@@ -621,28 +623,19 @@ class ExcelAutomationUI:
         button_frame = ttk.Frame(main_frame)
         button_frame.grid(row=15, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(8, 0))
         
-        self.execute_btn = ttk.Button(button_frame, text="Execute Automation", command=self.execute_automation)
+        self.execute_btn = ttk.Button(
+            button_frame, text="Start Automation", command=self.toggle_automation
+        )
         self.register_text_widget(self.execute_btn, "execute")
         self.execute_btn.pack(side=tk.LEFT, padx=(0, 5))
-
-        self.update_btn = ttk.Button(button_frame, text="Check Update", command=self.check_for_updates)
-        self.update_btn.pack(side=tk.LEFT, padx=(0, 5))
         
         self.preview_btn = ttk.Button(button_frame, text="Preview Data", command=self.preview_data)
         self.register_text_widget(self.preview_btn, "preview_data")
         self.preview_btn.pack(side=tk.LEFT, padx=(0, 5))
         
-        self.stop_btn = ttk.Button(button_frame, text="Stop", command=self.stop_automation, state=tk.DISABLED)
-        self.register_text_widget(self.stop_btn, "stop")
-        self.stop_btn.pack(side=tk.LEFT, padx=(0, 5))
-        
         self.reset_btn = ttk.Button(button_frame, text="Reset", command=self.reset_automation)
         self.register_text_widget(self.reset_btn, "reset")
         self.reset_btn.pack(side=tk.LEFT, padx=(0, 5))
-        
-        self.info_btn = ttk.Button(button_frame, text="Info", command=self.show_tutorial)
-        self.register_text_widget(self.info_btn, "info")
-        self.info_btn.pack(side=tk.LEFT)
 
         self.apply_language()
         
@@ -869,10 +862,8 @@ class ExcelAutomationUI:
             messagebox.showerror(self._translate("error_title"), self._translate("invalid_column_or_sheet", error=str(e)))
             return
             
-        # Disable button during execution
-        self.execute_btn.config(state=tk.DISABLED)
-        self.stop_btn.config(state=tk.NORMAL)
         self.automation_running = True
+        self.execute_btn.config(text=self._translate("stop"), state=tk.NORMAL)
         self.pause_event.set()
         self.stop_event.clear()
         
@@ -880,6 +871,12 @@ class ExcelAutomationUI:
         thread = threading.Thread(target=self.run_automation, args=(col, start_row, end_row))
         thread.daemon = True
         thread.start()
+
+    def toggle_automation(self):
+        if self.automation_running:
+            self.stop_automation()
+        else:
+            self.execute_automation()
         
     def pause_automation(self):
         if self.automation_running:
@@ -896,8 +893,11 @@ class ExcelAutomationUI:
                 self.update_status(self._translate("resuming_in"), "blue")
     
     def stop_automation(self):
+        if not self.automation_running:
+            return
         self.stop_event.set()
         self.pause_event.set()  # Ensure not paused so it can exit
+        self.execute_btn.config(text=self._translate("stopping"), state=tk.DISABLED)
         self.update_status(self._translate("stopping"), "orange")
     
     def reset_automation(self):
@@ -905,8 +905,7 @@ class ExcelAutomationUI:
         self.pause_event.set()
         self.resume_countdown.set(0)
         self.automation_running = False
-        self.execute_btn.config(state=tk.NORMAL)
-        self.stop_btn.config(state=tk.DISABLED)
+        self.execute_btn.config(text=self._translate("execute"), state=tk.NORMAL)
         self._clear_preview()
 
         current_file = self.excel_path.get().strip()
@@ -1256,11 +1255,9 @@ class ExcelAutomationUI:
             if not rows:
                 self.update_status(self._translate("no_data_found"), "orange")
                 self.automation_running = False
-                self.execute_btn.config(state=tk.NORMAL)
                 pause_btn = getattr(self, "pause_btn", None)
                 if pause_btn is not None:
                     pause_btn.config(state=tk.DISABLED)
-                self.stop_btn.config(state=tk.DISABLED)
                 return
                 
             self.update_status(self._translate("starting_automation", count=len(rows), start_col=col, end_col=end_col), "blue")
@@ -1358,8 +1355,7 @@ class ExcelAutomationUI:
         finally:
             self.automation_running = False
             self.resume_countdown.set(0)
-            self.execute_btn.config(state=tk.NORMAL)
-            self.stop_btn.config(state=tk.DISABLED)
+            self.execute_btn.config(text=self._translate("execute"), state=tk.NORMAL)
             
     def update_status(self, msg, color="blue"):
         self.status_label.config(text=self._translate("status_prefix", msg=msg), foreground=color)
