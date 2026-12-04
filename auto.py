@@ -44,7 +44,7 @@ class ExcelAutomationUI:
     def __init__(self, root):
         self.root = root
         self.root.title("Excel Automation")
-        self.root.geometry("560x800")
+        self.root.geometry("560x700")
         self.root.resizable(True, True)
         
         self.wb = None
@@ -54,6 +54,8 @@ class ExcelAutomationUI:
         self.current_sheet = tk.StringVar()
         self.input_method = tk.StringVar(value="clipboard")
         self.input_method_display = tk.StringVar(value="Clipboard paste")
+        self.traversal = tk.StringVar(value="row")
+        self.traversal_display = tk.StringVar(value="By Row")
         self.randomize_delay = tk.BooleanVar(value=False)
         self.min_delay = tk.DoubleVar(value=0.02)
         self.max_delay = tk.DoubleVar(value=0.2)
@@ -135,6 +137,9 @@ class ExcelAutomationUI:
                 "tutorial_11_title": "⏹️ Stop",
                 "tutorial_11_desc": "Click to stop automation while it is running.",
                 "tutorial_12_title": "🔄 Reset",
+                "traversal_label": "Traverse Order:",
+                "traversal_row": "By Row",
+                "traversal_column": "By Column",
                 "tutorial_12_desc": "Click to reset the app and reload the selected Excel file. This is useful if the file changed in Excel.",
                 "warning_title": "Warning",
                 "error_title": "Error",
@@ -226,6 +231,9 @@ class ExcelAutomationUI:
                 "tutorial_11_title": "⏹️ Berhenti",
                 "tutorial_11_desc": "Klik untuk menghentikan otomasi saat sedang berjalan.",
                 "tutorial_12_title": "🔄 Atur Ulang",
+                "traversal_label": "Urutan Traversal:",
+                "traversal_row": "Per Baris",
+                "traversal_column": "Per Kolom",
                 "tutorial_12_desc": "Klik untuk mengatur ulang aplikasi dan memuat ulang file Excel yang dipilih. Berguna jika file telah berubah di Excel.",
                 "warning_title": "Peringatan",
                 "error_title": "Kesalahan",
@@ -293,6 +301,15 @@ class ExcelAutomationUI:
         self.input_method.set(allowed.get(display_value, "clipboard"))
         self.update_status(self._translate("status_ready"), "blue")
 
+    def on_traversal_selected(self, event=None):
+        display_value = self.traversal_display.get()
+        allowed = {
+            self._translate("traversal_row"): "row",
+            self._translate("traversal_column"): "column",
+        }
+        self.traversal.set(allowed.get(display_value, "row"))
+        self.update_status(self._translate("status_ready"), "blue")
+
     def apply_language(self):
         self.root.title(self._translate("window_title"))
         self.language_label.config(text=self._translate("language"))
@@ -316,6 +333,16 @@ class ExcelAutomationUI:
             display_value = self._translate("input_method_type") if current_method == "type" else self._translate("input_method_clipboard")
             self.input_method_display.set(display_value)
             self.input_method_dropdown.set(display_value)
+
+        if hasattr(self, "traversal_dropdown"):
+            self.traversal_dropdown['values'] = [
+                self._translate("traversal_row"),
+                self._translate("traversal_column"),
+            ]
+            current_trav = self.traversal.get()
+            trav_display = self._translate("traversal_row") if current_trav == "row" else self._translate("traversal_column")
+            self.traversal_display.set(trav_display)
+            self.traversal_dropdown.set(trav_display)
 
         if hasattr(self, "status_label"):
             self.status_label.config(text=self._translate("status_ready"))
@@ -342,6 +369,7 @@ class ExcelAutomationUI:
 
     def create_widgets(self):
         self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(1, weight=1)
 
         # Top bar
         top_bar = ttk.Frame(self.root, padding="10 10 0 10")
@@ -359,9 +387,27 @@ class ExcelAutomationUI:
         self.language_dropdown.grid(row=0, column=1, sticky=tk.E)
         self.language_dropdown.bind("<<ComboboxSelected>>", self.on_language_selected)
 
-        # Main frame
-        main_frame = ttk.Frame(self.root, padding="15")
-        main_frame.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        scroll_container = ttk.Frame(self.root)
+        scroll_container.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        scroll_container.columnconfigure(0, weight=1)
+        scroll_container.rowconfigure(0, weight=1)
+
+        canvas = tk.Canvas(scroll_container, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(scroll_container, orient=tk.VERTICAL, command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        scrollbar.grid(row=0, column=1, sticky=(tk.N, tk.S))
+
+        main_frame = ttk.Frame(canvas, padding="15")
+        main_window = canvas.create_window((0, 0), window=main_frame, anchor=tk.NW)
+        main_frame.bind(
+            "<Configure>",
+            lambda event: canvas.configure(scrollregion=canvas.bbox("all")),
+        )
+        canvas.bind(
+            "<Configure>",
+            lambda event: canvas.itemconfigure(main_window, width=event.width),
+        )
         main_frame.columnconfigure(0, weight=1)
         main_frame.columnconfigure(1, weight=0)
         
@@ -433,21 +479,36 @@ class ExcelAutomationUI:
         self.input_method_dropdown.grid(row=14, column=0, columnspan=2, sticky=tk.W)
         self.input_method_dropdown.bind("<<ComboboxSelected>>", self.on_input_method_selected)
 
+        # ===== TRAVERSAL ORDER =====
+        traversal_label = ttk.Label(main_frame, text="Traverse Order:", font=("Arial", 11, "bold"))
+        self.register_text_widget(traversal_label, "traversal_label")
+        traversal_label.grid(row=15, column=0, columnspan=2, sticky=tk.W, pady=(10, 0))
+
+        self.traversal_dropdown = ttk.Combobox(
+            main_frame,
+            textvariable=self.traversal_display,
+            state="readonly",
+            width=22,
+            values=[self._translate("traversal_row"), self._translate("traversal_column")],
+        )
+        self.traversal_dropdown.grid(row=16, column=0, columnspan=2, sticky=tk.W)
+        self.traversal_dropdown.bind("<<ComboboxSelected>>", lambda e: self.on_traversal_selected())
+
         # ===== RANDOMIZE DELAY =====
         randomize_label = ttk.Label(main_frame, text="Randomize Delays:", font=("Arial", 11, "bold"))
         self.register_text_widget(randomize_label, "randomize_delays")
-        randomize_label.grid(row=15, column=0, columnspan=1, sticky=tk.W)
+        randomize_label.grid(row=19, column=0, columnspan=1, sticky=tk.W)
         
         self.randomize_check = ttk.Checkbutton(main_frame, text="Enable random key press delays", variable=self.randomize_delay)
         self.register_text_widget(self.randomize_check, "enable_random_delay")
-        self.randomize_check.grid(row=16, column=0, sticky=tk.W)
+        self.randomize_check.grid(row=20, column=0, sticky=tk.W)
         
         delay_range_label = ttk.Label(main_frame, text="Delay Range (seconds):", font=("Arial", 10))
         self.register_text_widget(delay_range_label, "delay_range")
-        delay_range_label.grid(row=17, column=0, sticky=tk.W, pady=(0, 5))
+        delay_range_label.grid(row=21, column=0, sticky=tk.W, pady=(0, 5))
         
         delay_frame = ttk.Frame(main_frame)
-        delay_frame.grid(row=18, column=0, sticky=tk.W, pady=(0, 10))
+        delay_frame.grid(row=22, column=0, sticky=tk.W, pady=(0, 10))
         
         min_label = ttk.Label(delay_frame, text="Min:")
         self.register_text_widget(min_label, "min")
@@ -464,10 +525,10 @@ class ExcelAutomationUI:
         # ===== ACTION STACK =====
         action_label = ttk.Label(main_frame, text="Actions between values:", font=("Arial", 11, "bold"))
         self.register_text_widget(action_label, "actions_between_values")
-        action_label.grid(row=19, column=0, sticky=tk.W, pady=(10, 5))
+        action_label.grid(row=23, column=0, sticky=tk.W, pady=(10, 5))
 
         action_controls = ttk.Frame(main_frame)
-        action_controls.grid(row=20, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 5))
+        action_controls.grid(row=24, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 5))
 
         self.action_entry = ttk.Entry(action_controls, textvariable=self.action_sequence, width=48)
         self.action_entry.pack(side=tk.LEFT, padx=(0, 5))
@@ -485,7 +546,7 @@ class ExcelAutomationUI:
         self.delete_action_btn.pack(side=tk.LEFT)
 
         action_list_frame = ttk.Frame(main_frame)
-        action_list_frame.grid(row=21, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 10))
+        action_list_frame.grid(row=25, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 10))
 
         action_scrollbar = ttk.Scrollbar(action_list_frame)
         action_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
@@ -498,11 +559,11 @@ class ExcelAutomationUI:
         # ===== DATA PREVIEW =====
         preview_label = ttk.Label(main_frame, text="Data Preview:", font=("Arial", 11, "bold"))
         self.register_text_widget(preview_label, "data_preview")
-        preview_label.grid(row=22, column=0, sticky=tk.W, pady=(15, 5))
+        preview_label.grid(row=26, column=0, sticky=tk.W, pady=(15, 5))
         
         # Listbox with scrollbar
         frame_listbox = ttk.Frame(main_frame)
-        frame_listbox.grid(row=23, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=(0, 10))
+        frame_listbox.grid(row=27, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=(0, 10))
         
         scrollbar = ttk.Scrollbar(frame_listbox)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
@@ -513,11 +574,11 @@ class ExcelAutomationUI:
         
         # ===== STATUS =====
         self.status_label = ttk.Label(main_frame, text="Status: Ready", foreground="blue")
-        self.status_label.grid(row=24, column=0, sticky=tk.W, pady=(10, 0))
+        self.status_label.grid(row=28, column=0, sticky=tk.W, pady=(10, 0))
         
         # ===== BUTTONS =====
         button_frame = ttk.Frame(main_frame)
-        button_frame.grid(row=25, column=0, sticky=(tk.W, tk.E), pady=(15, 0))
+        button_frame.grid(row=29, column=0, sticky=(tk.W, tk.E), pady=(15, 0))
         
         self.execute_btn = ttk.Button(button_frame, text="Execute Automation", command=self.execute_automation)
         self.register_text_widget(self.execute_btn, "execute")
@@ -1151,49 +1212,84 @@ class ExcelAutomationUI:
                 self.update_status(self._translate("click_target_app", remaining=remaining), "orange")
                 time.sleep(1)
                 
-            # Type into target app row by row
+            # Type into target app in selected traversal order
             self.update_status(self._translate("automating"), "blue")
-            total_cells = len(rows) * len(self.get_columns(col, end_col))
+            cols = self.get_columns(col, end_col)
+            total_cells = len(rows) * len(cols)
             cell_count = 0
-            for row_values in rows:
-                if self.stop_event.is_set():
-                    self.update_status("Stopped", "red")
-                    return
-                    
-                for col_index, text in enumerate(row_values):
-                    # Check for stop signal
-                    if self.stop_event.is_set():
-                        self.update_status("Stopped", "red")
-                        return
-                    
-                    # Handle pause
-                    while not self.pause_event.is_set():
+
+            trav = self.traversal.get() or "row"
+            if trav == "column":
+                # Column-major: iterate columns outer, rows inner
+                for c_idx, c in enumerate(cols):
+                    for r_idx, row_num in enumerate(range(start_row, end_row + 1)):
                         if self.stop_event.is_set():
                             self.update_status("Stopped", "red")
                             return
-                        time.sleep(0.1)
-                    
-                    # Countdown after resume
-                    countdown_value = self.resume_countdown.get()
-                    if countdown_value > 0:
-                        for remaining in range(countdown_value, 0, -1):
+
+                        while not self.pause_event.is_set():
                             if self.stop_event.is_set():
                                 self.update_status("Stopped", "red")
                                 return
-                            self.update_status(self._translate("resuming", remaining=remaining), "orange")
-                            time.sleep(1)
-                        self.resume_countdown.set(0)
-                    
-                    self.execute_action_sequence(text)
-                    cell_count += 1
-                    
-                    # Delay after each cell if enabled
-                    if self.randomize_delay.get():
-                        delay = random.uniform(self.min_delay.get(), self.max_delay.get())
-                    else:
-                        delay = 0.2
-                    time.sleep(delay)
-                    self.update_status(self._translate("automated_cells", count=cell_count, total=total_cells), "blue")
+                            time.sleep(0.1)
+
+                        countdown_value = self.resume_countdown.get()
+                        if countdown_value > 0:
+                            for remaining in range(countdown_value, 0, -1):
+                                if self.stop_event.is_set():
+                                    self.update_status("Stopped", "red")
+                                    return
+                                self.update_status(self._translate("resuming", remaining=remaining), "orange")
+                                time.sleep(1)
+                            self.resume_countdown.set(0)
+
+                        text = self.format_cell_value(self.sheet[f"{c}{row_num}"])
+                        self.execute_action_sequence(text)
+                        cell_count += 1
+
+                        if self.randomize_delay.get():
+                            delay = random.uniform(self.min_delay.get(), self.max_delay.get())
+                        else:
+                            delay = 0.2
+                        time.sleep(delay)
+                        self.update_status(self._translate("automated_cells", count=cell_count, total=total_cells), "blue")
+            else:
+                # Row-major (default): iterate rows outer, columns inner
+                for r_idx, row_values in enumerate(rows):
+                    if self.stop_event.is_set():
+                        self.update_status("Stopped", "red")
+                        return
+
+                    for col_index, text in enumerate(row_values):
+                        if self.stop_event.is_set():
+                            self.update_status("Stopped", "red")
+                            return
+
+                        while not self.pause_event.is_set():
+                            if self.stop_event.is_set():
+                                self.update_status("Stopped", "red")
+                                return
+                            time.sleep(0.1)
+
+                        countdown_value = self.resume_countdown.get()
+                        if countdown_value > 0:
+                            for remaining in range(countdown_value, 0, -1):
+                                if self.stop_event.is_set():
+                                    self.update_status("Stopped", "red")
+                                    return
+                                self.update_status(self._translate("resuming", remaining=remaining), "orange")
+                                time.sleep(1)
+                            self.resume_countdown.set(0)
+
+                        self.execute_action_sequence(text)
+                        cell_count += 1
+
+                        if self.randomize_delay.get():
+                            delay = random.uniform(self.min_delay.get(), self.max_delay.get())
+                        else:
+                            delay = 0.2
+                        time.sleep(delay)
+                        self.update_status(self._translate("automated_cells", count=cell_count, total=total_cells), "blue")
                 
             self.update_status(self._translate("automation_complete"), "green")
         except Exception as e:

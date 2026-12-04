@@ -1,6 +1,6 @@
 [Setup]
 AppName=RaSahLembur
-AppVersion=1.1
+AppVersion=1.2
 DefaultDirName={pf}\RaSahLembur
 DefaultGroupName=RaSahLembur
 OutputBaseFilename=RaSahLemburInstaller
