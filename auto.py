@@ -409,65 +409,75 @@ class ExcelAutomationUI:
             lambda event: canvas.itemconfigure(main_window, width=event.width),
         )
         main_frame.columnconfigure(0, weight=1)
-        main_frame.columnconfigure(1, weight=0)
+        main_frame.columnconfigure(1, weight=1)
         
         # ===== FILE SELECTION =====
         file_label = ttk.Label(main_frame, text="Excel File:", font=("Arial", 11, "bold"))
         self.register_text_widget(file_label, "excel_file")
-        file_label.grid(row=1, column=0, columnspan=1, sticky=tk.W, pady=(0, 5))
+        file_label.grid(row=1, column=0, sticky=tk.W, pady=(0, 5))
         
-        file_entry = ttk.Entry(main_frame, textvariable=self.excel_path, width=50)
-        file_entry.grid(row=2, column=0, sticky=(tk.W, tk.E))
-        
-        browse_btn = ttk.Button(main_frame, text="Browse", command=self.browse_file)
-        self.register_text_widget(browse_btn, "browse")
-        browse_btn.grid(row=2, column=1, sticky=tk.E)
-        
-        # ===== SHEET SELECTION =====
         sheet_label = ttk.Label(main_frame, text="Select Sheet:", font=("Arial", 11, "bold"))
         self.register_text_widget(sheet_label, "select_sheet")
-        sheet_label.grid(row=3, column=0, columnspan=2, sticky=tk.W)
-        
-        self.sheet_dropdown = ttk.Combobox(main_frame, textvariable=self.current_sheet, state="readonly", width=58)
-        self.sheet_dropdown.grid(row=4, column=0, columnspan=1, sticky=(tk.W, tk.E))
+        sheet_label.grid(row=1, column=1, sticky=tk.W, pady=(0, 5))
+
+        file_frame = ttk.Frame(main_frame)
+        file_frame.grid(row=2, column=0, sticky=(tk.W, tk.E), padx=(0, 10))
+        file_frame.columnconfigure(0, weight=1)
+        file_entry = ttk.Entry(file_frame, textvariable=self.excel_path, width=20)
+        file_entry.grid(row=0, column=0, sticky=(tk.W, tk.E))
+
+        browse_btn = ttk.Button(file_frame, text="Browse", command=self.browse_file)
+        self.register_text_widget(browse_btn, "browse")
+        browse_btn.grid(row=0, column=1, padx=(5, 0))
+
+        self.sheet_dropdown = ttk.Combobox(
+            main_frame, textvariable=self.current_sheet, state="readonly", width=22
+        )
+        self.sheet_dropdown.grid(row=2, column=1, sticky=(tk.W, tk.E))
         self.sheet_dropdown.bind("<<ComboboxSelected>>", lambda e: self.on_sheet_selected())
         
-        # ===== START/END ROW =====
-        row_label = ttk.Label(main_frame, text="Starting Row:", font=("Arial", 11, "bold"))
+        # ===== ROW RANGE =====
+        row_range_frame = ttk.Frame(main_frame)
+        row_range_frame.grid(row=3, column=0, columnspan=2, sticky=tk.W, pady=(12, 0))
+        row_label = ttk.Label(row_range_frame, text="Starting Row:", font=("Arial", 11, "bold"))
         self.register_text_widget(row_label, "starting_row")
-        row_label.grid(row=5, column=0, columnspan=2, sticky=tk.W)
-        
-        self.row_spinbox = ttk.Spinbox(main_frame, from_=1, to=10000, width=12)
+        row_label.pack(side=tk.LEFT, padx=(0, 5))
+        self.row_spinbox = ttk.Spinbox(row_range_frame, from_=1, to=10000, width=12)
         self.row_spinbox.set(1)
-        self.row_spinbox.grid(row=6, column=0, columnspan=2, sticky=tk.W)
-        
-        end_row_label = ttk.Label(main_frame, text="Last Row:", font=("Arial", 11, "bold"))
+        self.row_spinbox.pack(side=tk.LEFT, padx=(0, 16))
+
+        end_row_label = ttk.Label(row_range_frame, text="Last Row:", font=("Arial", 11, "bold"))
         self.register_text_widget(end_row_label, "last_row")
-        end_row_label.grid(row=7, column=0, columnspan=2, sticky=tk.W)
-        
-        self.end_row_spinbox = ttk.Spinbox(main_frame, from_=1, to=10000, width=12, textvariable=self.end_row)
+        end_row_label.pack(side=tk.LEFT, padx=(0, 5))
+        self.end_row_spinbox = ttk.Spinbox(
+            row_range_frame, from_=1, to=10000, width=12, textvariable=self.end_row
+        )
         self.end_row_spinbox.set(1)
-        self.end_row_spinbox.grid(row=8, column=0, columnspan=2, sticky=tk.W)
+        self.end_row_spinbox.pack(side=tk.LEFT)
         
-        # ===== START/END COLUMN =====
-        col_label = ttk.Label(main_frame, text="Starting Column:", font=("Arial", 11, "bold"))
+        # ===== COLUMN RANGE =====
+        column_range_frame = ttk.Frame(main_frame)
+        column_range_frame.grid(row=4, column=0, columnspan=2, sticky=tk.W, pady=(8, 0))
+        col_label = ttk.Label(column_range_frame, text="Starting Column:", font=("Arial", 11, "bold"))
         self.register_text_widget(col_label, "starting_column")
-        col_label.grid(row=9, column=0, columnspan=2, sticky=tk.W)
-        
-        self.col_entry = ttk.Entry(main_frame, width=12)
-        self.col_entry.grid(row=10, column=0, columnspan=2, sticky=tk.W)
-        
-        end_col_label = ttk.Label(main_frame, text="Last Column:", font=("Arial", 11, "bold"))
+        col_label.pack(side=tk.LEFT, padx=(0, 5))
+        self.col_entry = ttk.Entry(column_range_frame, width=8)
+        self.col_entry.pack(side=tk.LEFT, padx=(0, 16))
+
+        end_col_label = ttk.Label(column_range_frame, text="Last Column:", font=("Arial", 11, "bold"))
         self.register_text_widget(end_col_label, "last_column")
-        end_col_label.grid(row=11, column=0, columnspan=2, sticky=tk.W)
-        
-        self.end_col_entry = ttk.Entry(main_frame, width=12, textvariable=self.end_column)
-        self.end_col_entry.grid(row=12, column=0, columnspan=2, sticky=tk.W)
+        end_col_label.pack(side=tk.LEFT, padx=(0, 5))
+        self.end_col_entry = ttk.Entry(column_range_frame, width=8, textvariable=self.end_column)
+        self.end_col_entry.pack(side=tk.LEFT)
         
         # ===== INPUT METHOD =====
         input_method_label = ttk.Label(main_frame, text="Input Method:", font=("Arial", 11, "bold"))
         self.register_text_widget(input_method_label, "input_method_label")
-        input_method_label.grid(row=13, column=0, columnspan=2, sticky=tk.W)
+        input_method_label.grid(row=5, column=0, sticky=tk.W, pady=(12, 0))
+
+        traversal_label = ttk.Label(main_frame, text="Traverse Order:", font=("Arial", 11, "bold"))
+        self.register_text_widget(traversal_label, "traversal_label")
+        traversal_label.grid(row=5, column=1, sticky=tk.W, pady=(12, 0))
 
         self.input_method_dropdown = ttk.Combobox(
             main_frame,
@@ -476,13 +486,8 @@ class ExcelAutomationUI:
             width=22,
             values=[self._translate("input_method_type"), self._translate("input_method_clipboard")],
         )
-        self.input_method_dropdown.grid(row=14, column=0, columnspan=2, sticky=tk.W)
+        self.input_method_dropdown.grid(row=6, column=0, sticky=(tk.W, tk.E), padx=(0, 10))
         self.input_method_dropdown.bind("<<ComboboxSelected>>", self.on_input_method_selected)
-
-        # ===== TRAVERSAL ORDER =====
-        traversal_label = ttk.Label(main_frame, text="Traverse Order:", font=("Arial", 11, "bold"))
-        self.register_text_widget(traversal_label, "traversal_label")
-        traversal_label.grid(row=15, column=0, columnspan=2, sticky=tk.W, pady=(10, 0))
 
         self.traversal_dropdown = ttk.Combobox(
             main_frame,
@@ -491,24 +496,24 @@ class ExcelAutomationUI:
             width=22,
             values=[self._translate("traversal_row"), self._translate("traversal_column")],
         )
-        self.traversal_dropdown.grid(row=16, column=0, columnspan=2, sticky=tk.W)
+        self.traversal_dropdown.grid(row=6, column=1, sticky=(tk.W, tk.E))
         self.traversal_dropdown.bind("<<ComboboxSelected>>", lambda e: self.on_traversal_selected())
 
         # ===== RANDOMIZE DELAY =====
         randomize_label = ttk.Label(main_frame, text="Randomize Delays:", font=("Arial", 11, "bold"))
         self.register_text_widget(randomize_label, "randomize_delays")
-        randomize_label.grid(row=19, column=0, columnspan=1, sticky=tk.W)
-        
-        self.randomize_check = ttk.Checkbutton(main_frame, text="Enable random key press delays", variable=self.randomize_delay)
-        self.register_text_widget(self.randomize_check, "enable_random_delay")
-        self.randomize_check.grid(row=20, column=0, sticky=tk.W)
+        randomize_label.grid(row=7, column=0, sticky=tk.W, pady=(12, 0))
         
         delay_range_label = ttk.Label(main_frame, text="Delay Range (seconds):", font=("Arial", 10))
         self.register_text_widget(delay_range_label, "delay_range")
-        delay_range_label.grid(row=21, column=0, sticky=tk.W, pady=(0, 5))
-        
+        delay_range_label.grid(row=7, column=1, sticky=tk.W, pady=(12, 0))
+
+        self.randomize_check = ttk.Checkbutton(main_frame, text="Enable random key press delays", variable=self.randomize_delay)
+        self.register_text_widget(self.randomize_check, "enable_random_delay")
+        self.randomize_check.grid(row=8, column=0, sticky=tk.W, pady=(0, 8))
+
         delay_frame = ttk.Frame(main_frame)
-        delay_frame.grid(row=22, column=0, sticky=tk.W, pady=(0, 10))
+        delay_frame.grid(row=8, column=1, sticky=tk.W, pady=(0, 8))
         
         min_label = ttk.Label(delay_frame, text="Min:")
         self.register_text_widget(min_label, "min")
@@ -525,13 +530,13 @@ class ExcelAutomationUI:
         # ===== ACTION STACK =====
         action_label = ttk.Label(main_frame, text="Actions between values:", font=("Arial", 11, "bold"))
         self.register_text_widget(action_label, "actions_between_values")
-        action_label.grid(row=23, column=0, sticky=tk.W, pady=(10, 5))
+        action_label.grid(row=9, column=0, columnspan=2, sticky=tk.W, pady=(8, 5))
 
         action_controls = ttk.Frame(main_frame)
-        action_controls.grid(row=24, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 5))
+        action_controls.grid(row=10, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 5))
 
-        self.action_entry = ttk.Entry(action_controls, textvariable=self.action_sequence, width=48)
-        self.action_entry.pack(side=tk.LEFT, padx=(0, 5))
+        self.action_entry = ttk.Entry(action_controls, textvariable=self.action_sequence, width=24)
+        self.action_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
 
         self.add_action_btn = ttk.Button(action_controls, text="Add", command=self.add_action_step)
         self.register_text_widget(self.add_action_btn, "add")
@@ -546,7 +551,7 @@ class ExcelAutomationUI:
         self.delete_action_btn.pack(side=tk.LEFT)
 
         action_list_frame = ttk.Frame(main_frame)
-        action_list_frame.grid(row=25, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 10))
+        action_list_frame.grid(row=11, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 10))
 
         action_scrollbar = ttk.Scrollbar(action_list_frame)
         action_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
@@ -559,26 +564,62 @@ class ExcelAutomationUI:
         # ===== DATA PREVIEW =====
         preview_label = ttk.Label(main_frame, text="Data Preview:", font=("Arial", 11, "bold"))
         self.register_text_widget(preview_label, "data_preview")
-        preview_label.grid(row=26, column=0, sticky=tk.W, pady=(15, 5))
+        preview_label.grid(row=12, column=0, sticky=tk.W, pady=(8, 5))
         
-        # Listbox with scrollbar
-        frame_listbox = ttk.Frame(main_frame)
-        frame_listbox.grid(row=27, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=(0, 10))
-        
-        scrollbar = ttk.Scrollbar(frame_listbox)
-        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-        
-        self.preview_listbox = tk.Listbox(frame_listbox, height=8, yscrollcommand=scrollbar.set)
-        self.preview_listbox.pack(side=tk.LEFT, fill=(tk.BOTH), expand=True)
-        scrollbar.config(command=self.preview_listbox.yview)
+        preview_frame = ttk.Frame(main_frame)
+        preview_frame.grid(row=13, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S), pady=(0, 10))
+        preview_frame.columnconfigure(0, weight=1)
+        preview_frame.rowconfigure(0, weight=1)
+
+        preview_style = ttk.Style(self.root)
+        preview_style.configure(
+            "Preview.Treeview",
+            background="white",
+            fieldbackground="white",
+            rowheight=24,
+            borderwidth=1,
+            relief=tk.SOLID,
+        )
+        preview_style.configure(
+            "Preview.Treeview.Heading",
+            background="#E2F0D9",
+            foreground="#222222",
+            relief=tk.RAISED,
+        )
+
+        self.preview_table = ttk.Treeview(
+            preview_frame,
+            columns=(),
+            show="tree headings",
+            height=8,
+            style="Preview.Treeview",
+        )
+        self.preview_table.heading("#0", text="#", anchor=tk.CENTER)
+        self.preview_table.column("#0", width=48, minwidth=42, stretch=False, anchor=tk.CENTER)
+        self.preview_table.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+
+        preview_y_scrollbar = ttk.Scrollbar(
+            preview_frame, orient=tk.VERTICAL, command=self.preview_table.yview
+        )
+        preview_y_scrollbar.grid(row=0, column=1, sticky=(tk.N, tk.S))
+        preview_x_scrollbar = ttk.Scrollbar(
+            preview_frame, orient=tk.HORIZONTAL, command=self.preview_table.xview
+        )
+        preview_x_scrollbar.grid(row=1, column=0, sticky=(tk.W, tk.E))
+        self.preview_table.configure(
+            yscrollcommand=preview_y_scrollbar.set,
+            xscrollcommand=preview_x_scrollbar.set,
+        )
+        self.preview_table.tag_configure("evenrow", background="white")
+        self.preview_table.tag_configure("oddrow", background="#F3F8F1")
         
         # ===== STATUS =====
         self.status_label = ttk.Label(main_frame, text="Status: Ready", foreground="blue")
-        self.status_label.grid(row=28, column=0, sticky=tk.W, pady=(10, 0))
+        self.status_label.grid(row=14, column=0, columnspan=2, sticky=tk.W, pady=(6, 0))
         
         # ===== BUTTONS =====
         button_frame = ttk.Frame(main_frame)
-        button_frame.grid(row=29, column=0, sticky=(tk.W, tk.E), pady=(15, 0))
+        button_frame.grid(row=15, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(8, 0))
         
         self.execute_btn = ttk.Button(button_frame, text="Execute Automation", command=self.execute_automation)
         self.register_text_widget(self.execute_btn, "execute")
@@ -636,7 +677,14 @@ class ExcelAutomationUI:
         if self.wb:
             sheet_name = self.current_sheet.get()
             self.sheet = self.wb[sheet_name]
-            self.preview_listbox.delete(0, tk.END)
+            self._clear_preview()
+
+    def _clear_preview(self):
+        items = self.preview_table.get_children()
+        if items:
+            self.preview_table.delete(*items)
+        self.preview_table.configure(columns=())
+        self.preview_table.heading("#0", text="#", anchor=tk.CENTER)
             
     def get_columns(self, start_column, end_column=None):
         if not self._require_excel_support():
@@ -758,9 +806,22 @@ class ExcelAutomationUI:
             messagebox.showerror(self._translate("error_title"), self._translate("invalid_column_range", error=str(e)))
             return
             
-        self.preview_listbox.delete(0, tk.END)
-        for row_values in rows:
-            self.preview_listbox.insert(tk.END, " | ".join(row_values))
+        self._clear_preview()
+        columns = self.get_columns(col, end_col)
+        self.preview_table.configure(columns=columns)
+        for column in columns:
+            self.preview_table.heading(column, text=column, anchor=tk.CENTER)
+            self.preview_table.column(
+                column, width=110, minwidth=60, stretch=True, anchor=tk.W
+            )
+        for row_number, row_values in enumerate(rows, start=start_row):
+            self.preview_table.insert(
+                "",
+                tk.END,
+                text=str(row_number),
+                values=row_values,
+                tags=("evenrow" if row_number % 2 == 0 else "oddrow",),
+            )
             
         if not rows:
             messagebox.showinfo(self._translate("info_title"), self._translate("no_data_found_range", start_col=col, start_row=start_row, end_col=end_col, end_row=end_row))
@@ -846,7 +907,7 @@ class ExcelAutomationUI:
         self.automation_running = False
         self.execute_btn.config(state=tk.NORMAL)
         self.stop_btn.config(state=tk.DISABLED)
-        self.preview_listbox.delete(0, tk.END)
+        self._clear_preview()
 
         current_file = self.excel_path.get().strip()
         if current_file and os.path.exists(current_file):
